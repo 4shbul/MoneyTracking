@@ -140,6 +140,48 @@ function toast(m, undoFn = null) {
   toast.t = setTimeout(() => { t.classList.remove('on'); undoBuffer = null; }, undoFn ? 5500 : 3500);
 }
 
+/* ====== Efek Konfeti & Animasi Angka ====== */
+function burstConfetti() {
+  if (typeof document.createElement !== 'function' || !document.body.appendChild) return;
+  const cols = ['#3b82f6', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6'];
+  const cx = (typeof window !== 'undefined' && window.innerWidth ? window.innerWidth : 800) / 2;
+  const cy = (typeof window !== 'undefined' && window.innerHeight ? window.innerHeight : 600) * 0.38;
+  for (let i = 0; i < 28; i++) {
+    const dot = document.createElement('i');
+    dot.className = 'confetti-dot';
+    const ang = (Math.PI * 2 * i) / 28 + (Math.random() - 0.5) * 0.3;
+    const dist = 70 + Math.random() * 140;
+    dot.style.left = cx + 'px';
+    dot.style.top = cy + 'px';
+    dot.style.background = cols[i % cols.length];
+    dot.style.setProperty('--tx', Math.cos(ang) * dist + 'px');
+    dot.style.setProperty('--ty', (Math.sin(ang) * dist - 40) + 'px');
+    dot.style.setProperty('--rot', (Math.random() * 520 - 260) + 'deg');
+    document.body.appendChild(dot);
+    setTimeout(() => dot.remove(), 1200);
+  }
+}
+
+function animateCounters() {
+  if (typeof requestAnimationFrame !== 'function' || S.privacy) return;
+  document.querySelectorAll('[data-count]').forEach(el => {
+    const target = Number(el.dataset.count);
+    const isRp = el.dataset.fmt === 'rp';
+    if (!Number.isFinite(target)) return;
+    const dur = 420;
+    const t0 = performance.now();
+    const step = now => {
+      const p = Math.min(1, (now - t0) / dur);
+      const ease = 1 - Math.pow(1 - p, 3);
+      const val = target * ease;
+      el.textContent = isRp ? rp(val) : Math.round(val);
+      if (p < 1) requestAnimationFrame(step);
+      else el.textContent = isRp ? rp(target) : target;
+    };
+    requestAnimationFrame(step);
+  });
+}
+
 /* ====== Perhitungan Keuangan & Multi-Dompet ====== */
 const walletName = id => S.wallets.find(w => w.id === id)?.name || S.wallets[0]?.name || 'Utama';
 const defaultWalletId = () => S.wallets[0]?.id || '';
@@ -348,6 +390,7 @@ function completeFocusSession(src = F) {
   }
   save();
   toast(`Sesi fokus ${mins} menit selesai & tercatat!`);
+  burstConfetti();
   render();
 }
 
@@ -463,7 +506,7 @@ function chart(d, ss, line, isCurrency = false) {
       const val = s.v[i] || 0;
       const h = Math.max(0, H - m - sy(val));
       const label = `${dm(x)}${s.label ? ' (' + s.label + ')' : ''}: ${fmt(val)}`;
-      o += `<rect x="${12 + i * gw + j * bw}" y="${sy(val)}" width="${bw}" height="${h}" fill="${s.c}" rx=3 data-tip="${esc(label)}"></rect>`;
+      o += `<rect style="--i:${i}" x="${12 + i * gw + j * bw}" y="${sy(val)}" width="${bw}" height="${h}" fill="${s.c}" rx=3 data-tip="${esc(label)}"></rect>`;
     });
     if (i % Math.ceil(n / 8) === 0) {
       o += `<text x="${12 + i * gw}" y="${H - 7}" font-size=10 fill="#64748b">${dm(x)}</text>`;
@@ -493,11 +536,11 @@ function areaChart(dates, vals, color = '#2563eb') {
   if (minV < 0 && maxV > 0) {
     o += `<line x1=${padL} x2=${W - padR} y1="${zeroY}" y2="${zeroY}" stroke="#ef4444" stroke-dasharray="4 4" stroke-opacity="0.6"/>`;
   }
-  o += `<polygon points="${areaPts}" fill="url(#${gid})"/>`;
-  o += `<polyline fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round" points="${pts}"/>`;
+  o += `<polygon class="area-poly" points="${areaPts}" fill="url(#${gid})"/>`;
+  o += `<polyline class="area-line" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round" points="${pts}"/>`;
   vals.forEach((v, i) => {
     const cx = sx(i).toFixed(1), cy = sy(v).toFixed(1);
-    o += `<circle class=pt cx="${cx}" cy="${cy}" r="4" fill="${v < 0 ? '#dc2626' : color}" stroke="#fff" stroke-width="1.5" data-tip="${esc(dm(dates[i]) + ': ' + rp(v))}"></circle>`;
+    o += `<circle class=pt style="--i:${i}" cx="${cx}" cy="${cy}" r="4" fill="${v < 0 ? '#dc2626' : color}" stroke="#fff" stroke-width="1.5" data-tip="${esc(dm(dates[i]) + ': ' + rp(v))}"></circle>`;
     if (i % Math.ceil(dates.length / 7) === 0 || i === dates.length - 1) {
       o += `<text x="${cx}" y="${H - 7}" font-size="10" text-anchor="middle" fill="#64748b">${dm(dates[i])}</text>`;
     }
@@ -513,7 +556,7 @@ function donutChart(entries, total) {
     const pct = val / total;
     const dash = pct * C;
     const col = CHART_COLORS[i % CHART_COLORS.length];
-    const el = `<circle cx="70" cy="70" r="${R}" fill="none" stroke="${col}" stroke-width="18" stroke-dasharray="${dash} ${C}" stroke-dashoffset="${-offset}" transform="rotate(-90 70 70)" data-tip="${esc(name + ': ' + rp(val) + ' (' + (pct * 100).toFixed(1) + '%)')}"></circle>`;
+    const el = `<circle style="--i:${i}" cx="70" cy="70" r="${R}" fill="none" stroke="${col}" stroke-width="18" stroke-dasharray="${dash} ${C}" stroke-dashoffset="${-offset}" transform="rotate(-90 70 70)" data-tip="${esc(name + ': ' + rp(val) + ' (' + (pct * 100).toFixed(1) + '%)')}"></circle>`;
     offset += dash;
     return { el, name, val, pct, col };
   });
@@ -538,9 +581,9 @@ function healthGauge(score, color) {
   return `<div class=gauge-box>
     <svg viewBox="0 0 76 76">
       <circle cx="38" cy="38" r="${R}" fill="none" stroke="var(--border)" stroke-width="7"/>
-      <circle cx="38" cy="38" r="${R}" fill="none" stroke="${color}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${dash} ${C}"/>
+      <circle class="gauge-arc" cx="38" cy="38" r="${R}" fill="none" stroke="${color}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${dash} ${C}"/>
     </svg>
-    <div class=gauge-val style="color:${color}">${score}</div>
+    <div class=gauge-val style="color:${color}" data-count="${score}">${score}</div>
   </div>`;
 }
 
@@ -819,6 +862,7 @@ const payDebt = id => {
       });
     }
     toast(d.paid >= d.amount ? 'Lunas sepenuhnya!' : `Pembayaran ${rp(pay)} dicatat`);
+    if (d.paid >= d.amount) burstConfetti();
   });
 };
 
@@ -899,7 +943,7 @@ const setSt = (id, i) => {
   syncPay(p);
   save();
   render();
-  if (i === 4) toast('Status Lunas! Pemasukan otomatis ditambahkan ke saldo.');
+  if (i === 4) { toast('Status Lunas! Pemasukan otomatis ditambahkan ke saldo.'); burstConfetti(); }
 };
 
 function addPrTask(id) {
@@ -1093,6 +1137,7 @@ function endT(ok) {
   sm().delays.push({ id: uid(), date: today(), min: T.m, ok });
   save();
   toast(ok ? 'Hebat! Dorongan berhasil dilewati.' : 'Dicatat. Tidak apa-apa, coba lagi nanti.');
+  if (ok) burstConfetti();
   render();
 }
 
@@ -1118,6 +1163,7 @@ const depSv = id => {
       S.tx.push({ id: uid(), type: 'out', name: 'Sisihkan Tabungan: ' + s.name, cat: 'Tabungan', walletId: o.walletId, amount: o.amount, date: o.date, note: 'Alokasi tabungan' });
     }
     toast('Tabungan bertambah ' + rp(o.amount));
+    if (s.target > 0 && s.saved >= s.target) burstConfetti();
   });
 };
 
@@ -1340,7 +1386,7 @@ const pg = {
       <div class=hero-card>
         <div>
           <small>Total Saldo Likuid (${S.wallets.length} Dompet)</small>
-          <div class=hero-bal>${mrp(bal())}</div>
+          <div class=hero-bal><span class="money tnum" data-count="${bal()}" data-fmt="rp">${rp(bal())}</span></div>
           <div class=hero-meta>
             <span>💎 Kekayaan Bersih (+Tabungan): <b>${mrp(netWorth())}</b></span>
             <span>🔥 Burn Rate: <b>${mrp(h.dailyBurn)}/hari</b></span>
@@ -1961,6 +2007,7 @@ function render() {
   if (page === 'tx') txList();
   if (T.iv) tick();
   bindCharts();
+  animateCounters();
 }
 
 syncWarkopBudget();
